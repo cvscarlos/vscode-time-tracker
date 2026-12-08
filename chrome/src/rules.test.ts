@@ -98,3 +98,19 @@ test('a rule object needs a url and a title', () => {
 	assert.throws(() => parseRules('{"acme": [{"url": "mail.google.com"}]}'));
 	assert.throws(() => parseRules('{"acme": [{"url": "mail.google.com", "title": 3}]}'));
 });
+
+test('a file:// rule matches local files under that directory, on segment boundaries', () => {
+	const local = parseRules('{"acme": ["file:///Users/me/code/acme", "file:///Users/me/My Docs/"]}');
+	assert.deepEqual(matchUrl('file:///Users/me/code/acme/docs/index.html', local), {
+		project: 'acme',
+		host: 'file:///Users/me/code/acme',
+		rule: 'file:///Users/me/code/acme',
+	});
+	assert.equal(matchUrl('file:///Users/me/code/acme-old/index.html', local), undefined);
+	assert.equal(
+		matchUrl('file:///Users/me/My%20Docs/a.pdf', local)?.rule,
+		'file:///Users/me/My Docs/'
+	);
+	assert.equal(matchUrl('https://example.com/Users/me/code/acme', local), undefined);
+	assert.equal(matchUrl('file:///Users/me/code/acme', rules), undefined);
+});

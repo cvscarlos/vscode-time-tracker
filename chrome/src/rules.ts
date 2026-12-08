@@ -42,22 +42,28 @@ export function matchUrl(url: string | undefined, rules: Rules, title = ''): Rul
 		return undefined;
 	}
 	const parsed = new URL(url);
-	if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+	if (!['http:', 'https:', 'file:'].includes(parsed.protocol)) {
 		return undefined;
 	}
+	const isFile = parsed.protocol === 'file:';
 	const host = parsed.hostname.toLowerCase();
 	const lowerTitle = title.toLowerCase();
 	for (const { project, patterns } of rules) {
 		for (const pattern of patterns) {
 			if (typeof pattern === 'string') {
 				if (isPatternMatch(pattern, parsed, host)) {
-					return { project, host, rule: pattern };
+					// A local file has no host, so its directory rule stands in for one.
+					return { project, host: isFile ? pattern : host, rule: pattern };
 				}
 			} else if (
 				lowerTitle.includes(pattern.title.toLowerCase()) &&
 				isPatternMatch(pattern.url, parsed, host)
 			) {
-				return { project, host, rule: `${pattern.url} + ${pattern.title}` };
+				return {
+					project,
+					host: isFile ? pattern.url : host,
+					rule: `${pattern.url} + ${pattern.title}`,
+				};
 			}
 		}
 	}
@@ -65,6 +71,19 @@ export function matchUrl(url: string | undefined, rules: Rules, title = ''): Rul
 }
 
 function isPatternMatch(pattern: string, url: URL, host: string): boolean {
+	const isFilePattern = /^\s*file:\/\//i.test(pattern);
+	if (isFilePattern !== (url.protocol === 'file:')) {
+		return false;
+	}
+	if (isFilePattern) {
+		if (!URL.canParse(pattern.trim())) {
+			return false;
+		}
+		// Parsing the rule percent-encodes it the way the browser encodes the tab URL.
+		const directory = new URL(pattern.trim()).pathname.toLowerCase().replace(/\/+$/, '');
+		const path = url.pathname.toLowerCase();
+		return path === directory || path.startsWith(`${directory}/`);
+	}
 	const normalized = pattern
 		.trim()
 		.toLowerCase()
