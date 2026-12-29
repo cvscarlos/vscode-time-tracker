@@ -99,6 +99,11 @@ function isPatternMatch(pattern: string, url: URL, host: string): boolean {
 	if (!isLabelsMatch(patternHost.split('.'), host.split('.'))) {
 		return false;
 	}
+	if (pathPart.includes('*')) {
+		// Single-page apps often keep the account or project ID in the query or hash.
+		const target = `${url.pathname}${url.search}${url.hash}`.toLowerCase();
+		return new RegExp(`^${wildcardSource(pathPart, '.*')}(?:[/?#]|$)`).test(target);
+	}
 	const path = url.pathname.toLowerCase();
 	return pathPart === '' || path === pathPart || path.startsWith(`${pathPart}/`);
 }
@@ -116,12 +121,13 @@ function isLabelsMatch(pattern: string[], host: string[]): boolean {
 
 // A `*` inside a label matches any characters within that one label.
 function isLabelMatch(pattern: string, label: string): boolean {
-	if (!pattern.includes('*')) {
-		return pattern === label;
-	}
-	const source = pattern
+	return new RegExp(`^${wildcardSource(pattern, '[^.]*')}$`).test(label);
+}
+
+/** Regex source for a pattern whose `*` stands for `wildcard` and whose other text is literal. */
+function wildcardSource(pattern: string, wildcard: string): string {
+	return pattern
 		.split('*')
 		.map((part) => part.replaceAll(/[.+?^${}()|[\]\\-]/g, String.raw`\$&`))
-		.join('[^.]*');
-	return new RegExp(`^${source}$`).test(label);
+		.join(wildcard);
 }

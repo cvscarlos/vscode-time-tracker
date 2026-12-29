@@ -114,3 +114,41 @@ test('a file:// rule matches local files under that directory, on segment bounda
 	assert.equal(matchUrl('https://example.com/Users/me/code/acme', local), undefined);
 	assert.equal(matchUrl('file:///Users/me/code/acme', rules), undefined);
 });
+
+test('a * after the host matches any text in the path, query and hash', () => {
+	const wildcards = parseRules(
+		JSON.stringify({
+			acme: [
+				'console.example.com/*accountId=1234567890*',
+				'console.example.com/*accounts/1234567890*',
+				'github.com/*/acme',
+			],
+		})
+	);
+	const wildcardRuleFor = (url: string) => matchUrl(url, wildcards)?.rule;
+
+	assert.equal(
+		wildcardRuleFor('https://console.example.com/?authuser=5#/admin/?accountId=1234567890&id=7'),
+		'console.example.com/*accountId=1234567890*'
+	);
+	assert.equal(
+		wildcardRuleFor('https://console.example.com/?authuser=5#/versions/accounts/1234567890/v/1'),
+		'console.example.com/*accounts/1234567890*'
+	);
+	assert.equal(
+		wildcardRuleFor('https://console.example.com/#/accounts/555/v/1234567890'),
+		undefined
+	);
+	assert.equal(wildcardRuleFor('https://other.example.com/#/accounts/1234567890'), undefined);
+	assert.equal(
+		wildcardRuleFor('https://example.org/?next=console.example.com/accounts/1234567890'),
+		undefined
+	);
+
+	assert.equal(wildcardRuleFor('https://github.com/example-org/acme/pull/3'), 'github.com/*/acme');
+	assert.equal(
+		wildcardRuleFor('https://github.com/example-org/acme?tab=readme'),
+		'github.com/*/acme'
+	);
+	assert.equal(wildcardRuleFor('https://github.com/example-org/acme-old'), undefined);
+});

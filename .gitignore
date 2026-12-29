@@ -3,6 +3,7 @@
 .fallow/
 .superpowers/
 .vscode-test/
+.vscode/
 docs/superpowers/
 node_modules/
 out/
